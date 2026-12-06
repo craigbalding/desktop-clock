@@ -1,0 +1,35 @@
+name: Attested Windows release
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install Windows compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-win32
+      - name: Test and build
+        env:
+          CXX: x86_64-w64-mingw32-g++-win32
+        run: |
+          bash tests/run_tests.sh
+          bash build.sh
+          sha256sum DesktopClock.exe > SHA256SUMS
+      - name: Attest the executable
+        uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661
+        with:
+          subject-path: DesktopClock.exe
+      - name: Publish tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" DesktopClock.exe SHA256SUMS --verify-tag --generate-notes --repo "$GITHUB_REPOSITORY"

@@ -139,13 +139,7 @@ void SettingsManager::LoadSettings() {
             }
         }
         
-        wchar_t fontName[32];
-        size = sizeof(fontName);
-        if (RegQueryValueEx(hKey, L"FontName", NULL, &type, (LPBYTE)fontName, &size) == ERROR_SUCCESS) {
-            if (type == REG_SZ) {
-                wcscpy_s(m_settings.fontName, 32, fontName);
-            }
-        }
+        ReadRegString(hKey, L"FontName", m_settings.fontName, _countof(m_settings.fontName));
         
         for (int i = 0; i < WORLD_ZONE_COUNT; i++) {
             ReadRegString(hKey, kWorldTzValues[i], m_settings.worldTz[i], WORLD_TZ_KEY_LEN);
@@ -247,18 +241,12 @@ void SettingsManager::ResetToDefaults() {
     SaveSettings();
 }
 
-wchar_t* SettingsManager::GetExecutablePath() {
-    static wchar_t path[MAX_PATH];
-    GetModuleFileName(NULL, path, MAX_PATH);
-    return path;
-}
-
 bool SettingsManager::IsStartupEnabled() {
     HKEY hKey;
     bool enabled = false;
     
     if (RegOpenKeyEx(HKEY_CURRENT_USER, APP_STARTUP_KEY, 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-        wchar_t value[MAX_PATH];
+        wchar_t value[261];
         DWORD size = sizeof(value);
         DWORD type;
         
@@ -283,11 +271,15 @@ bool SettingsManager::SetStartupEnabled(bool enable) {
     
     if (enable) {
         if (result == ERROR_SUCCESS) {
-            wchar_t* path = GetExecutablePath();
-            DWORD size = (wcslen(path) + 1) * sizeof(wchar_t);
-            
-            if (RegSetValueEx(hKey, APP_REGISTRY_VALUE, 0, REG_SZ, (LPBYTE)path, size) == ERROR_SUCCESS) {
-                success = true;
+            // Run commands are limited to 260 characters, including the quotes.
+            wchar_t command[261] = { L'"' };
+            const DWORD capacity = _countof(command) - 2;
+            DWORD length = GetModuleFileNameW(NULL, command + 1, capacity);
+            if (length > 0 && length < capacity) {
+                command[length + 1] = L'"';
+                DWORD size = (length + 3) * sizeof(wchar_t);
+                success = RegSetValueExW(hKey, APP_REGISTRY_VALUE, 0, REG_SZ,
+                                         (const BYTE*)command, size) == ERROR_SUCCESS;
             }
             RegCloseKey(hKey);
         }
