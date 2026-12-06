@@ -59,7 +59,6 @@ public:
 private:
     ClockSettings m_settings;
     void InitializeDefaults();
-    wchar_t* GetExecutablePath();
 };
 
 #endif // SETTINGS_H

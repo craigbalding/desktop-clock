@@ -5,7 +5,8 @@ set -e
 echo "Building Desktop Clock..."
 
 WINDRES="x86_64-w64-mingw32-windres"
-GCC="x86_64-w64-mingw32-g++"
+GCC="${CXX:-x86_64-w64-mingw32-g++}"
+export SOURCE_DATE_EPOCH=0
 
 # Check if MinGW-w64 is installed
 if ! command -v $GCC &> /dev/null; then
@@ -21,7 +22,7 @@ $WINDRES resources/clock.rc -O coff -o resources/clock.res
 # Compile and link
 echo "Compiling application..."
 $GCC -std=c++11 -Wall -Wextra -Wno-unused-parameter -DUNICODE -D_UNICODE \
-     -mwindows -municode \
+     -O2 -fstack-protector-strong -static -mwindows -municode \
      src/main.cpp \
      src/clock_window.cpp \
      src/settings.cpp \
@@ -31,7 +32,7 @@ $GCC -std=c++11 -Wall -Wextra -Wno-unused-parameter -DUNICODE -D_UNICODE \
      src/world_clock.cpp \
      resources/clock.res \
      -o DesktopClock.exe \
-     -lgdiplus -luser32 -lshell32 -lcomctl32 \
+     -Wl,--no-insert-timestamp,--dynamicbase,--high-entropy-va,--nxcompat -lgdiplus -luser32 -lshell32 -lcomctl32 \
      -static-libgcc -static-libstdc++
 
 echo "Build successful! Output: DesktopClock.exe"
