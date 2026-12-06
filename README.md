@@ -3,7 +3,7 @@
 A lightweight, customizable floating digital clock widget for Windows 10/11. Built with the Win32 API and cross-compiled on Linux with MinGW-w64.
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)
-![Release](https://img.shields.io/github/v/release/bnayahu/desktop-clock)
+![Release](https://img.shields.io/github/v/release/craigbalding/desktop-clock)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
 Single executable, no installer, no runtime dependencies. Settings live in the registry, so the clock remembers how you left it.
@@ -25,15 +25,36 @@ Single executable, no installer, no runtime dependencies. Settings live in the r
 
 ## Install
 
-Download **[DesktopClock.exe](https://github.com/bnayahu/desktop-clock/releases/latest/download/DesktopClock.exe)** from the [latest release](https://github.com/bnayahu/desktop-clock/releases/latest), put it anywhere, and double-click it. The clock appears centered on your primary monitor and adds a tray icon.
+Requires Windows 10 or Windows 11 (x64). Download the executable for this fork's patched release and verify it before opening it. [Download DesktopClock.exe for v1.3.0-patched.1](https://github.com/craigbalding/desktop-clock/releases/download/v1.3.0-patched.1/DesktopClock.exe)
 
-Requires Windows 10 or Windows 11 (x64).
+### Verify the download on Windows 11
 
-> **First-run warning:** the binary is not code-signed, so Windows SmartScreen may block it. Choose **More info → Run anyway**. Each release publishes a SHA-256 checksum if you want to verify the download first:
->
-> ```powershell
-> Get-FileHash DesktopClock.exe -Algorithm SHA256
-> ```
+Open PowerShell in the folder containing `DesktopClock.exe`. These commands apply to release `v1.3.0-patched.1`.
+
+**1. Check the SHA-256 checksum.** Continue only if PowerShell prints `Checksum matches.`
+
+```powershell
+$expected = 'a3bad7e5e95d84564fa8e8b5124efd90812654b7203273bea3eb0d9e310ad063'
+$actual = (Get-FileHash -LiteralPath .\DesktopClock.exe -Algorithm SHA256 -ErrorAction Stop).Hash
+if ($actual -ne $expected) { throw "Checksum mismatch. Got $actual. Stop here." }
+"Checksum matches."
+```
+
+**2. Verify the build attestation.** Use a recent GitHub CLI. To install it, run `winget install --id GitHub.cli --exact` and reopen PowerShell in the download folder. To update an older installation, use `winget upgrade --id GitHub.cli --exact`. If prompted to authenticate, run `gh auth login --hostname github.com --web`.
+
+```powershell
+$gh = Get-Command gh -CommandType Application -ErrorAction Stop
+$repo = 'craigbalding/desktop-clock'
+& $gh.Source attestation verify .\DesktopClock.exe `
+  --repo $repo `
+  --signer-workflow "$repo/.github/workflows/release.yml" `
+  --source-ref 'refs/tags/v1.3.0-patched.1' `
+  --source-digest 'a3c5f2526a90a5ac51b7901ec9562d3a3b834830'
+if ($LASTEXITCODE -ne 0) { throw "Attestation verification failed. Stop here." }
+"Build attestation verified."
+```
+
+A successful verification links the downloaded bytes to this fork's release workflow, tag, and source commit. Once both checks pass, double-click the executable. The clock appears centered on your primary monitor and adds a tray icon. Windows SmartScreen may show a first-run warning because the executable lacks an Authenticode signature.
 
 ## Usage
 
