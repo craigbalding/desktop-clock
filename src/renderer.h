@@ -7,6 +7,8 @@
 
 using namespace Gdiplus;
 
+void FormatWeekdayAndDay(const SYSTEMTIME& local, wchar_t* out, size_t length);
+
 // Builds the world clock row text (e.g. "Tokyo 21:35 +1    NYC 08:35") for
 // the configured zones. Zones with empty or unknown timezone keys are
 // skipped. Returns false if no zone resolves.

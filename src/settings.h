@@ -21,6 +21,7 @@ enum FontSize {
 struct ClockSettings {
     TimeFormat timeFormat;
     bool showSeconds;
+    bool showWeekdayAndDay;
     bool alwaysOnTop;
     COLORREF textColor;
     BYTE transparency;          // Background/window transparency
