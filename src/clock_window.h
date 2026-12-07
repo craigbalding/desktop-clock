@@ -48,6 +48,7 @@ private:
     bool m_dragging;
     POINT m_dragStart;
     RECT m_windowRect;
+    int m_visibleLeft = 0;
     
     // For double buffering
     HDC m_memDC;
