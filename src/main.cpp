@@ -183,6 +183,8 @@ INT_PTR CALLBACK SettingsDialogProc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARA
                            IDC_RADIO_12H : IDC_RADIO_24H);
             
             // Initialize checkboxes
+            CheckDlgButton(hwndDlg, IDC_CHECK_WEEKDAY_DAY,
+                           tempSettings.showWeekdayAndDay ? BST_CHECKED : BST_UNCHECKED);
             CheckDlgButton(hwndDlg, IDC_CHECK_SECONDS,
                           tempSettings.showSeconds ? BST_CHECKED : BST_UNCHECKED);
             
@@ -271,6 +273,11 @@ INT_PTR CALLBACK SettingsDialogProc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARA
                     UpdatePreview(hwndDlg, &tempSettings);
                     break;
                 
+                case IDC_CHECK_WEEKDAY_DAY:
+                    tempSettings.showWeekdayAndDay = IsDlgButtonChecked(hwndDlg, IDC_CHECK_WEEKDAY_DAY) == BST_CHECKED;
+                    UpdatePreview(hwndDlg, &tempSettings);
+                    break;
+
                 case IDC_CHECK_SECONDS:
                     tempSettings.showSeconds = (IsDlgButtonChecked(hwndDlg, IDC_CHECK_SECONDS) == BST_CHECKED);
                     UpdatePreview(hwndDlg, &tempSettings);
@@ -437,15 +444,17 @@ void UpdatePreview(HWND hwndDlg, const ClockSettings* settings) {
         }
     }
     
-    // Second line: the world clock row, if any zone is configured
-    wchar_t worldRow[160];
-    if (BuildWorldRow(*settings, st, worldRow, 160)) {
-        wchar_t previewStr[200];
-        swprintf(previewStr, 200, L"%ls\r\n%ls", timeStr, worldRow);
-        SetDlgItemText(hwndDlg, IDC_STATIC_PREVIEW, previewStr);
-    } else {
-        SetDlgItemText(hwndDlg, IDC_STATIC_PREVIEW, timeStr);
+    wchar_t date[32] = {};
+    if (settings->showWeekdayAndDay) {
+        FormatWeekdayAndDay(st, date, _countof(date));
     }
+    wchar_t worldRow[160] = {};
+    bool showWorld = BuildWorldRow(*settings, st, worldRow, _countof(worldRow));
+    wchar_t preview[256];
+    swprintf(preview, _countof(preview), L"%ls%ls%ls%ls%ls",
+             date, date[0] ? L"\r\n" : L"", timeStr,
+             showWorld ? L"\r\n" : L"", worldRow);
+    SetDlgItemText(hwndDlg, IDC_STATIC_PREVIEW, preview);
 }
 
 // Fills the world clock zone combos and label edits from settings.

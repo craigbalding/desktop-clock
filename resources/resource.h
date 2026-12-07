@@ -32,6 +32,8 @@
 #define IDC_SLIDER_SPLIT        2020
 #define IDC_STATIC_SPLIT_VALUE  2021
 
+#define IDC_CHECK_WEEKDAY_DAY   2022
+
 // Control IDs for About Dialog
 #define IDC_STATIC_ABOUT_VERSION 2101
 

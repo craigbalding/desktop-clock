@@ -41,6 +41,7 @@ SettingsManager::~SettingsManager() {
 void SettingsManager::InitializeDefaults() {
     m_settings.timeFormat = TIME_24H;
     m_settings.showSeconds = false;
+    m_settings.showWeekdayAndDay = false;
     m_settings.alwaysOnTop = false;
     m_settings.textColor = GetSysColor(COLOR_WINDOWTEXT);
     m_settings.transparency = 255;
@@ -79,6 +80,13 @@ void SettingsManager::LoadSettings() {
             }
         }
         
+        DWORD weekdayValue = 0;
+        DWORD weekdaySize = sizeof(weekdayValue);
+        if (RegGetValueW(hKey, NULL, L"ShowWeekdayAndDay", RRF_RT_REG_DWORD,
+                         NULL, &weekdayValue, &weekdaySize) == ERROR_SUCCESS) {
+            m_settings.showWeekdayAndDay = weekdayValue != 0;
+        }
+
         if (RegQueryValueEx(hKey, L"AlwaysOnTop", NULL, &type, (LPBYTE)&value, &size) == ERROR_SUCCESS) {
             if (type == REG_DWORD) {
                 m_settings.alwaysOnTop = (value != 0);
@@ -191,6 +199,9 @@ void SettingsManager::SaveSettings() {
         value = m_settings.showSeconds ? 1 : 0;
         RegSetValueEx(hKey, L"ShowSeconds", 0, REG_DWORD, (LPBYTE)&value, sizeof(DWORD));
         
+        value = m_settings.showWeekdayAndDay ? 1 : 0;
+        RegSetValueEx(hKey, L"ShowWeekdayAndDay", 0, REG_DWORD, (LPBYTE)&value, sizeof(value));
+
         value = m_settings.alwaysOnTop ? 1 : 0;
         RegSetValueEx(hKey, L"AlwaysOnTop", 0, REG_DWORD, (LPBYTE)&value, sizeof(DWORD));
         
