@@ -131,18 +131,23 @@ RectF ClockRenderer::CenterText(Graphics& graphics, Font& font,
     if (y < 0) y = 0;
     
     // Offset into the target rect (a no-op for the full client rect).
-    return RectF(x + rect->left, y + rect->top, boundingBox.Width, boundingBox.Height);
+    return RectF(std::round(x) + rect->left, std::round(y) + rect->top,
+                 std::ceil(boundingBox.Width), std::ceil(boundingBox.Height));
 }
 
-int ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& settings) {
+int ClockRenderer::Render(BYTE* pixels, const RECT* rect, const ClockSettings& settings) {
     if (!m_initialized) {
         return rect->left;
     }
     
-    // Create Graphics object
-    Graphics graphics(hdc);
+    // UpdateLayeredWindow expects premultiplied BGRA in the top-down DIB.
+    int pixelWidth = rect->right - rect->left;
+    Bitmap surface(pixelWidth, rect->bottom - rect->top, pixelWidth * 4,
+                   PixelFormat32bppPARGB, pixels);
+    Graphics graphics(&surface);
+    graphics.SetPageUnit(UnitPixel);
     graphics.SetSmoothingMode(SmoothingModeAntiAlias);
-    graphics.SetTextRenderingHint(TextRenderingHintAntiAlias);
+    graphics.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
     
     // Clear background with background transparency setting
     // This creates the transparent background while text uses its own alpha
@@ -201,12 +206,17 @@ int ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& settin
         REAL groupHeight = font.GetHeight(&graphics) + dateProbe.GetHeight(&graphics);
         REAL widest = (std::max)(timeBounds.Width, dateBounds.Width);
         if (widest <= 0 || groupHeight <= 0) return rect->left;
-        const REAL padding = (std::min)(width / 4, (std::max)(2.0f, fontSize * 0.20f));
+        const REAL padding = (std::min)(std::floor(width / 4), (std::max)(2.0f, std::round(fontSize * 0.20f)));
         const REAL available = width - 2 * padding;
         REAL scale = (std::min)(1.0f, (std::min)(available / widest, height / groupHeight));
-        Font timeFont(settings.fontName, fontSize * scale, FontStyleRegular, UnitPixel);
-        Font dateFont(settings.fontName, fontSize * scale * ratio, FontStyleRegular, UnitPixel);
-        REAL contentWidth = widest * scale;
+        REAL timePx = (std::max)(1.0f, std::floor(fontSize * scale));
+        REAL datePx = (std::max)(1.0f, std::round(timePx * ratio));
+        Font timeFont(settings.fontName, timePx, FontStyleRegular, UnitPixel);
+        Font dateFont(settings.fontName, datePx, FontStyleRegular, UnitPixel);
+        graphics.MeasureString(timeStr, -1, &timeFont, origin, &alignRight, &timeBounds);
+        graphics.MeasureString(date, -1, &dateFont, origin, &alignRight, &dateBounds);
+        REAL contentWidth = (std::max)(timeBounds.Width, dateBounds.Width);
+        groupHeight = timeFont.GetHeight(&graphics) + dateFont.GetHeight(&graphics);
         REAL worldSize = 1;
         if (showWorld) {
             REAL band = (REAL)(worldRect.bottom - worldRect.top);
@@ -214,16 +224,16 @@ int ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& settin
             Font probe(settings.fontName, desired, FontStyleRegular, UnitPixel);
             RectF bounds;
             graphics.MeasureString(worldRow, -1, &probe, origin, &alignRight, &bounds);
-            worldSize = WorldRowFontPx(band, bounds.Width, available);
+            worldSize = std::floor(WorldRowFontPx(band, bounds.Width, available));
             contentWidth = (std::max)(contentWidth, bounds.Width * worldSize / desired);
         }
         int left = (std::max)((int)rect->left, (int)std::floor(mainRect.right - contentWidth - 2 * padding));
         SolidBrush background(Color(settings.transparency, 0, 0, 0));
         graphics.FillRectangle(&background, left, (int)rect->top, (int)rect->right - left,
                                (int)(rect->bottom - rect->top));
-        PointF anchor(mainRect.right - padding, mainRect.top + (height - groupHeight * scale) / 2);
+        PointF anchor(mainRect.right - padding, mainRect.top + std::round((height - groupHeight) / 2));
         graphics.DrawString(date, -1, &dateFont, anchor, &alignRight, &brush);
-        anchor.Y += dateFont.GetHeight(&graphics);
+        anchor.Y += std::round(dateFont.GetHeight(&graphics));
         graphics.DrawString(timeStr, -1, &timeFont, anchor, &alignRight, &brush);
         if (showWorld) {
             Font worldFont(settings.fontName, worldSize, FontStyleRegular, UnitPixel);
@@ -256,7 +266,7 @@ int ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& settin
                           StringFormat::GenericDefault(), &measured);
     
     float available = (rect->right - rect->left) * WORLD_ROW_WIDTH_SHARE;
-    float worldSize = WorldRowFontPx(band, measured.Width, available);
+    float worldSize = std::floor(WorldRowFontPx(band, measured.Width, available));
     
     // Single line, never wrapped: if it still can't fit at the floor
     // size it is trimmed with an ellipsis rather than spilling over.
@@ -277,6 +287,8 @@ int ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& settin
     StackRows((REAL)rect->top, (REAL)(rect->bottom - rect->top), mainBaseline,
               worldLayout.Height, &layoutRect.Y, &worldLayout.Y);
     
+    layoutRect.Y = std::round(layoutRect.Y);
+    worldLayout.Y = std::round(worldLayout.Y);
     graphics.DrawString(timeStr, -1, &font, layoutRect,
                        StringFormat::GenericDefault(), &brush);
     graphics.DrawString(worldRow, -1, &worldFont, worldLayout, &noWrap, &brush);

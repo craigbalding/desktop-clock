@@ -22,7 +22,7 @@ public:
     
     bool Initialize();
     // Returns the visible left edge for border hit testing.
-    int Render(HDC hdc, const RECT* rect, const ClockSettings& settings);
+    int Render(BYTE* pixels, const RECT* rect, const ClockSettings& settings);
     
 private:
     void FormatTimeString(wchar_t* buffer, size_t bufferSize, 

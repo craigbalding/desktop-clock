@@ -5,6 +5,8 @@
 #include "resource.h"
 #include "app_strings.h"
 
+1 RT_MANIFEST "clock.manifest"
+
 // Icons
 IDI_CLOCK_ICON ICON "clock_icon.ico"
 IDI_TRAY_ICON  ICON "tray_icon.ico"

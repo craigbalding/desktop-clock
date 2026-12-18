@@ -51,6 +51,7 @@ private:
     int m_visibleLeft = 0;
     
     // For double buffering
+    void* m_pixels = nullptr;
     HDC m_memDC;
     HBITMAP m_memBitmap;
     HBITMAP m_oldBitmap;
