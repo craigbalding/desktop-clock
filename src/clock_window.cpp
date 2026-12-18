@@ -154,6 +154,14 @@ LRESULT ClockWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
             OnRButtonUp(LOWORD(lParam), HIWORD(lParam));
             return 0;
             
+        case WM_DPICHANGED: {
+            const RECT* target = reinterpret_cast<const RECT*>(lParam);
+            SetWindowPos(m_hwnd, NULL, target->left, target->top,
+                         target->right - target->left, target->bottom - target->top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+            return 0;
+        }
+
         case WM_SIZE:
             OnSize(LOWORD(lParam), HIWORD(lParam));
             return 0;
@@ -241,15 +249,19 @@ void ClockWindow::OnPaint() {
             bmi.bmiHeader.biBitCount = 32;
             bmi.bmiHeader.biCompression = BI_RGB;
             
-            void* pBits = NULL;
-            m_memBitmap = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &pBits, NULL, 0);
+            m_pixels = nullptr;
+            m_memBitmap = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &m_pixels, NULL, 0);
+            if (!m_memBitmap) {
+                EndPaint(m_hwnd, &ps);
+                return;
+            }
             m_oldBitmap = (HBITMAP)SelectObject(m_memDC, m_memBitmap);
             m_windowRect = rect;
         }
         
         // Render to memory DC with per-pixel alpha
         const ClockSettings& settings = m_settingsMgr->GetSettings();
-        m_visibleLeft = m_renderer->Render(m_memDC, &rect, settings);
+        m_visibleLeft = m_renderer->Render(static_cast<BYTE*>(m_pixels), &rect, settings);
         
         // Use UpdateLayeredWindow for per-pixel alpha blending
         POINT ptSrc = {0, 0};
