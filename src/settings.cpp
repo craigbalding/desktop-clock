@@ -44,7 +44,7 @@ void SettingsManager::InitializeDefaults() {
     m_settings.showWeekdayAndDay = false;
     m_settings.alwaysOnTop = false;
     m_settings.textColor = GetSysColor(COLOR_WINDOWTEXT);
-    m_settings.transparency = 255;
+    m_settings.transparency = 217;  // 85% opaque black
     m_settings.textAlpha = 255;
     m_settings.fontSize = FONT_SIZE_MEDIUM;
     wcscpy_s(m_settings.fontName, 32, L"Segoe UI");
