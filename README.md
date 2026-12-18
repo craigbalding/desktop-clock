@@ -13,8 +13,11 @@ Single executable, no installer, no runtime dependencies. Settings live in the r
 - **Floating window** — transparent, draggable from anywhere, optionally always on top
 - **Resizable** — drag any edge or corner; the font scales with the window
 - **Time format** — 12-hour (with AM/PM) or 24-hour, with optional seconds
+- **Optional date** — a smaller weekday and day of the month, such as `Mon 7`, above the time. Both lines align to the right, with equal side padding around the widest row.
+- **Text clarity** — grid-fitted text and whole-pixel positioning with per-monitor DPI support for displays at different scales.
 - **World clock** — up to two extra timezones with custom labels, shown on a smaller row below the main time as e.g. `10:30 CT`; `+1`/`−1` marks a different date
 - **Appearance**
+  - Black background with 5-pixel rounded corners and 85% opacity by default
   - Custom text color via an RGB picker with live preview
   - Independent background and text opacity (0–255 each), so text stays readable over a near-invisible window
   - Seven fonts: Segoe UI, Arial, Calibri, Consolas, Courier New, Times New Roman, Verdana
@@ -25,16 +28,16 @@ Single executable, no installer, no runtime dependencies. Settings live in the r
 
 ## Install
 
-Requires Windows 10 or Windows 11 (x64). Download the executable for this fork's patched release and verify it before opening it. [Download DesktopClock.exe for v1.3.0-patched.1](https://github.com/craigbalding/desktop-clock/releases/download/v1.3.0-patched.1/DesktopClock.exe)
+Requires Windows 10 or Windows 11 (x64). Download the executable for this fork's patched release and verify it before opening it. [Download DesktopClock.exe for v1.3.0-patched.3](https://github.com/craigbalding/desktop-clock/releases/download/v1.3.0-patched.3/DesktopClock.exe)
 
 ### Verify the download on Windows 11
 
-Open PowerShell in the folder containing `DesktopClock.exe`. These commands apply to release `v1.3.0-patched.1`.
+Open PowerShell in the folder containing `DesktopClock.exe`. These commands apply to release `v1.3.0-patched.3`.
 
-**1. Check the SHA-256 checksum.** Continue only if PowerShell prints `Checksum matches.`
+**1. Check the SHA-256 checksum.** [View the published SHA-256 checksum](https://github.com/craigbalding/desktop-clock/releases/download/v1.3.0-patched.3/SHA256SUMS). Continue only if PowerShell prints `Checksum matches.`
 
 ```powershell
-$expected = 'a3bad7e5e95d84564fa8e8b5124efd90812654b7203273bea3eb0d9e310ad063'
+$expected = 'ab7260036f769e87a3c7ca473055388bbee613fd8d2e41d6dae7ac946aa38ae9'
 $actual = (Get-FileHash -LiteralPath .\DesktopClock.exe -Algorithm SHA256 -ErrorAction Stop).Hash
 if ($actual -ne $expected) { throw "Checksum mismatch. Got $actual. Stop here." }
 "Checksum matches."
@@ -48,13 +51,13 @@ $repo = 'craigbalding/desktop-clock'
 & $gh.Source attestation verify .\DesktopClock.exe `
   --repo $repo `
   --signer-workflow "$repo/.github/workflows/release.yml" `
-  --source-ref 'refs/tags/v1.3.0-patched.1' `
-  --source-digest 'a3c5f2526a90a5ac51b7901ec9562d3a3b834830'
+  --source-ref 'refs/tags/v1.3.0-patched.3' `
+  --source-digest '167460522d8f15be23107ea706a71fb9730e4a1a'
 if ($LASTEXITCODE -ne 0) { throw "Attestation verification failed. Stop here." }
 "Build attestation verified."
 ```
 
-A successful verification links the downloaded bytes to this fork's release workflow, tag, and source commit. Once both checks pass, double-click the executable. The clock appears centered on your primary monitor and adds a tray icon. Windows SmartScreen may show a first-run warning because the executable lacks an Authenticode signature.
+If either check fails, stop before running the executable. A successful verification links the downloaded bytes to this fork's release workflow, tag, and source commit. Once both checks pass, double-click the executable. The clock appears centered on your primary monitor and adds a tray icon. Windows SmartScreen may show a first-run warning because the executable lacks an Authenticode signature.
 
 ## Usage
 
@@ -73,10 +76,11 @@ The tray menu also toggles **Always on Top** and **Start with Windows** directly
 Everything is in one dialog with a live preview:
 
 - **Time format** — 12-hour or 24-hour
+- **Show weekday and day** — turn this on under **General** to show the local date above the time. It starts off.
 - **Show seconds** — when on, the clock updates every second instead of every minute
 - **Always on top** — keep the clock above other windows
 - **Text color** — **Choose Color...** opens the picker; the swatch shows the current color
-- **Background opacity** — 0 (invisible) to 255 (opaque); controls the window itself
+- **Background opacity** — 0 (invisible) to 255 (opaque). Upgrades retain your saved value. Set it to **217** for the new 85% default.
 - **Text opacity** — 0 to 255; controls the digits independently of the background
 - **Font** and **Font size**
 - **Start with Windows**
@@ -91,7 +95,7 @@ Settings are stored under `HKEY_CURRENT_USER\Software\DesktopClock`:
 | Value | Contents |
 | --- | --- |
 | `TimeFormat` | 0 = 12-hour, 1 = 24-hour |
-| `ShowSeconds`, `AlwaysOnTop`, `ClockVisible` | Boolean flags |
+| `ShowSeconds`, `ShowWeekdayAndDay`, `AlwaysOnTop`, `ClockVisible` | Boolean flags |
 | `TextColor` | RGB value |
 | `Transparency` | Background opacity, 0–255 |
 | `TextAlpha` | Text opacity, 0–255 |
@@ -151,7 +155,7 @@ desktop-clock/
 
 ### How it works
 
-A single-threaded, pure Win32 application. The clock is a `WS_EX_LAYERED` window whose transparency comes from `SetLayeredWindowAttributes()`, with digits drawn anti-aliased through GDI+. A `SetTimer()` tick repaints once a second when seconds are shown and once a minute otherwise. Tray integration goes through `Shell_NotifyIcon()`.
+A single-threaded, pure Win32 application. The clock is a `WS_EX_LAYERED` window that uses `UpdateLayeredWindow()` for per-pixel transparency. GDI+ draws the text and background into a premultiplied bitmap. A `SetTimer()` tick repaints once a second when seconds are shown and once a minute otherwise. Tray integration goes through `Shell_NotifyIcon()`.
 
 ## Troubleshooting
 
@@ -177,6 +181,14 @@ A single-threaded, pure Win32 application. The clock is a `WS_EX_LAYERED` window
 Issues and pull requests are welcome. Please test changes on Windows 10 or 11, and follow the existing code style.
 
 ## Changelog
+
+### v1.3.0-patched.3
+
+The weekday layout now fits the background to the widest row and adds balanced side padding. This release also adds grid-fitted text, per-monitor DPI awareness and rounded corners. New installations start with 85% background opacity.
+
+### v1.3.0-patched.2
+
+Added the optional **Show weekday and day** setting.
 
 ### v1.3.0
 
