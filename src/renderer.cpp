@@ -135,6 +135,23 @@ RectF ClockRenderer::CenterText(Graphics& graphics, Font& font,
                  std::ceil(boundingBox.Width), std::ceil(boundingBox.Height));
 }
 
+static void DrawBackground(Graphics& graphics, const RECT& rect, BYTE opacity) {
+    if (!opacity) return;
+    const REAL diameter = (std::min)(10.0f, (REAL)(std::min)(rect.right - rect.left, rect.bottom - rect.top));
+    if (diameter <= 0) return;
+
+    GraphicsPath outline;
+    REAL right = rect.right - diameter;
+    REAL bottom = rect.bottom - diameter;
+    outline.AddArc((REAL)rect.left, (REAL)rect.top, diameter, diameter, 180, 90);
+    outline.AddArc(right, (REAL)rect.top, diameter, diameter, 270, 90);
+    outline.AddArc(right, bottom, diameter, diameter, 0, 90);
+    outline.AddArc((REAL)rect.left, bottom, diameter, diameter, 90, 90);
+    outline.CloseFigure();
+    SolidBrush black(Color(opacity, 0, 0, 0));
+    graphics.FillPath(&black, &outline);
+}
+
 int ClockRenderer::Render(BYTE* pixels, const RECT* rect, const ClockSettings& settings) {
     if (!m_initialized) {
         return rect->left;
@@ -149,10 +166,11 @@ int ClockRenderer::Render(BYTE* pixels, const RECT* rect, const ClockSettings& s
     graphics.SetSmoothingMode(SmoothingModeAntiAlias);
     graphics.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
     
-    // Clear background with background transparency setting
-    // This creates the transparent background while text uses its own alpha
-    graphics.Clear(Color(settings.showWeekdayAndDay ? 0 : settings.transparency, 0, 0, 0));
-    
+    graphics.Clear(Color(0, 0, 0, 0));
+    if (!settings.showWeekdayAndDay) {
+        DrawBackground(graphics, *rect, settings.transparency);
+    }
+
     // Get current time
     SYSTEMTIME st;
     GetLocalTime(&st);
@@ -228,9 +246,9 @@ int ClockRenderer::Render(BYTE* pixels, const RECT* rect, const ClockSettings& s
             contentWidth = (std::max)(contentWidth, bounds.Width * worldSize / desired);
         }
         int left = (std::max)((int)rect->left, (int)std::floor(mainRect.right - contentWidth - 2 * padding));
-        SolidBrush background(Color(settings.transparency, 0, 0, 0));
-        graphics.FillRectangle(&background, left, (int)rect->top, (int)rect->right - left,
-                               (int)(rect->bottom - rect->top));
+        RECT panel = *rect;
+        panel.left = left;
+        DrawBackground(graphics, panel, settings.transparency);
         PointF anchor(mainRect.right - padding, mainRect.top + std::round((height - groupHeight) / 2));
         graphics.DrawString(date, -1, &dateFont, anchor, &alignRight, &brush);
         anchor.Y += std::round(dateFont.GetHeight(&graphics));
