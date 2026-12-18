@@ -169,7 +169,8 @@ LRESULT ClockWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
                 GetClientRect(m_hwnd, &rect);
                 
                 const int RESIZE_BORDER = 8;
-                bool onLeft = pt.x < RESIZE_BORDER;
+                if (pt.x < m_visibleLeft) return HTTRANSPARENT;
+                bool onLeft = pt.x < m_visibleLeft + RESIZE_BORDER;
                 bool onRight = pt.x > rect.right - RESIZE_BORDER;
                 bool onTop = pt.y < RESIZE_BORDER;
                 bool onBottom = pt.y > rect.bottom - RESIZE_BORDER;
@@ -248,7 +249,7 @@ void ClockWindow::OnPaint() {
         
         // Render to memory DC with per-pixel alpha
         const ClockSettings& settings = m_settingsMgr->GetSettings();
-        m_renderer->Render(m_memDC, &rect, settings);
+        m_visibleLeft = m_renderer->Render(m_memDC, &rect, settings);
         
         // Use UpdateLayeredWindow for per-pixel alpha blending
         POINT ptSrc = {0, 0};

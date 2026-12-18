@@ -3,6 +3,7 @@
 #include "world_format.h"
 #include <stdio.h>
 #include <algorithm>
+#include <cmath>
 
 // Fraction of the window width the world row may occupy.
 static const float WORLD_ROW_WIDTH_SHARE = 0.95f;
@@ -133,9 +134,9 @@ RectF ClockRenderer::CenterText(Graphics& graphics, Font& font,
     return RectF(x + rect->left, y + rect->top, boundingBox.Width, boundingBox.Height);
 }
 
-void ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& settings) {
+int ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& settings) {
     if (!m_initialized) {
-        return;
+        return rect->left;
     }
     
     // Create Graphics object
@@ -145,7 +146,7 @@ void ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& setti
     
     // Clear background with background transparency setting
     // This creates the transparent background while text uses its own alpha
-    graphics.Clear(Color(settings.transparency, 0, 0, 0));
+    graphics.Clear(Color(settings.showWeekdayAndDay ? 0 : settings.transparency, 0, 0, 0));
     
     // Get current time
     SYSTEMTIME st;
@@ -186,7 +187,7 @@ void ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& setti
         FormatWeekdayAndDay(st, date, _countof(date));
         const REAL width = (REAL)(mainRect.right - mainRect.left);
         const REAL height = (REAL)(mainRect.bottom - mainRect.top);
-        if (width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0) return rect->left;
 
         StringFormat alignRight(StringFormat::GenericTypographic());
         alignRight.SetFormatFlags(alignRight.GetFormatFlags() | StringFormatFlagsNoWrap);
@@ -199,15 +200,40 @@ void ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& setti
         graphics.MeasureString(date, -1, &dateProbe, origin, &alignRight, &dateBounds);
         REAL groupHeight = font.GetHeight(&graphics) + dateProbe.GetHeight(&graphics);
         REAL widest = (std::max)(timeBounds.Width, dateBounds.Width);
-        if (widest <= 0 || groupHeight <= 0) return;
-        REAL scale = (std::min)(1.0f, (std::min)(width / widest, height / groupHeight));
+        if (widest <= 0 || groupHeight <= 0) return rect->left;
+        const REAL padding = (std::min)(width / 4, (std::max)(2.0f, fontSize * 0.20f));
+        const REAL available = width - 2 * padding;
+        REAL scale = (std::min)(1.0f, (std::min)(available / widest, height / groupHeight));
         Font timeFont(settings.fontName, fontSize * scale, FontStyleRegular, UnitPixel);
         Font dateFont(settings.fontName, fontSize * scale * ratio, FontStyleRegular, UnitPixel);
-        PointF anchor((REAL)mainRect.right, mainRect.top + (height - groupHeight * scale) / 2);
+        REAL contentWidth = widest * scale;
+        REAL worldSize = 1;
+        if (showWorld) {
+            REAL band = (REAL)(worldRect.bottom - worldRect.top);
+            REAL desired = WorldRowDesiredPx(band);
+            Font probe(settings.fontName, desired, FontStyleRegular, UnitPixel);
+            RectF bounds;
+            graphics.MeasureString(worldRow, -1, &probe, origin, &alignRight, &bounds);
+            worldSize = WorldRowFontPx(band, bounds.Width, available);
+            contentWidth = (std::max)(contentWidth, bounds.Width * worldSize / desired);
+        }
+        int left = (std::max)((int)rect->left, (int)std::floor(mainRect.right - contentWidth - 2 * padding));
+        SolidBrush background(Color(settings.transparency, 0, 0, 0));
+        graphics.FillRectangle(&background, left, (int)rect->top, (int)rect->right - left,
+                               (int)(rect->bottom - rect->top));
+        PointF anchor(mainRect.right - padding, mainRect.top + (height - groupHeight * scale) / 2);
         graphics.DrawString(date, -1, &dateFont, anchor, &alignRight, &brush);
         anchor.Y += dateFont.GetHeight(&graphics);
         graphics.DrawString(timeStr, -1, &timeFont, anchor, &alignRight, &brush);
-        if (!showWorld) return;
+        if (showWorld) {
+            Font worldFont(settings.fontName, worldSize, FontStyleRegular, UnitPixel);
+            alignRight.SetLineAlignment(StringAlignmentCenter);
+            alignRight.SetTrimming(StringTrimmingEllipsisCharacter);
+            RectF row(left + padding, (REAL)worldRect.top, mainRect.right - left - 2 * padding,
+                      (REAL)(worldRect.bottom - worldRect.top));
+            graphics.DrawString(worldRow, -1, &worldFont, row, &alignRight, &brush);
+        }
+        return left;
     }
 
     // Center and draw text
@@ -216,7 +242,7 @@ void ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& setti
     if (!showWorld) {
         graphics.DrawString(timeStr, -1, &font, layoutRect,
                            StringFormat::GenericDefault(), &brush);
-        return;
+        return rect->left;
     }
     
     // Size the world row to its band, then shrink it to fit the width.
@@ -244,10 +270,6 @@ void ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& setti
     // The split sets each row's font size; vertically the two rows are
     // stacked with the world row right under the main time's baseline and
     // centered together, so there is no empty band between them.
-    if (settings.showWeekdayAndDay) {
-        graphics.DrawString(worldRow, -1, &worldFont, worldLayout, &noWrap, &brush);
-        return;
-    }
     FontFamily family;
     font.GetFamily(&family);
     float mainBaseline = font.GetSize() * family.GetCellAscent(FontStyleRegular) /
@@ -258,6 +280,7 @@ void ClockRenderer::Render(HDC hdc, const RECT* rect, const ClockSettings& setti
     graphics.DrawString(timeStr, -1, &font, layoutRect,
                        StringFormat::GenericDefault(), &brush);
     graphics.DrawString(worldRow, -1, &worldFont, worldLayout, &noWrap, &brush);
+    return rect->left;
 }
 
 // Made with Bob
